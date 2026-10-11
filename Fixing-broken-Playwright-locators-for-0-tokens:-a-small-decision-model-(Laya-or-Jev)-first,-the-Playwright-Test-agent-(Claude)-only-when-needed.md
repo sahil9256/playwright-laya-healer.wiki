@@ -1,4 +1,4 @@
-*Most broken locators don't need a big model thinking for two minutes. I built a healer that fixes the simple ones locally, in seconds, for zero tokens. It checks every fix by re-running the test, and it saves the Playwright Test agent (Claude) for the cases that really need it. Here are two scenarios I measured, and a few things I didn't see coming.*
+*Most broken locators don’t need a big model thinking for a couple of minutes. So I built a three-part healer: Laya, a small local model, makes the quick decision, a re-run script checks every fix, and the Playwright Test agent (Claude) only gets the cases that really need it. Simple breaks get fixed in seconds for zero tokens. Here are two scenarios I measured, and a few things I didn't see coming.*
 
 ## TL;DR
 
