@@ -233,28 +233,6 @@ Laya (free, ~0.2 s) → verify → Playwright Test agent (Claude) (tokens, ~minu
 
 ---
 
-## What I learned along the way
-
-**Read the real API reference, not the landing page.** Jev's marketing site shows `POST /v1/decide`. The real API is `POST /v1/systemone` with a `questions` map, and a reseller exposed it at yet another path. Before spending any money, I confirmed the endpoints from their error codes. A 404 means no route, a 401 means the route exists, and "insufficient credit" means the request got through validation.
-
-**"Open source and free" needs checking.** I'd heard Jev was open source. It isn't. It's a hosted, paid model. Laya is the open-source one, and it speaks the same API.
-
-**Small models are touchy about wording.** Same page, same three buttons, same correct answer, and the confidence swung from 0.08 to 0.76 just from how I phrased the question. The fix was to let code build every question in one tested format and never write them by hand.
-
-**Option order matters too.** PowerShell sent my options in reverse order (its `@{}` tables are unordered), and confidence dropped from 0.76 to 0.41 for the same correct answer. In code, options now always go in page order.
-
-**Read the model's own warnings.** At startup, Laya said that confidence for questions with 11 or more options is uncalibrated, and that its English model reads only about 512 tokens. Those two lines shaped my whole perception layer: at most 10 candidates, footer dropped, main content first.
-
-**Letting Playwright list and the model choose kills a whole class of errors.** The model answers with a number and the locator is built from the real element, so it can't hallucinate a selector. It can still choose the wrong element, which is what verification is for.
-
-**Verification beats confidence.** The wrong answer in scenario 2 came with a confidence of 0.51, and the re-run caught it. The re-run also caught my own bug. On Windows, a `\` in the test path made Playwright find no tests, and the healer correctly counted that as "not fixed" and undid its change.
-
-**The confidence threshold needs real data.** My right answers scored 0.78 and 0.87, and the wrong one scored 0.51. A threshold of 0.6 would have caught it, but three data points aren't a rule.
-
-**Check your hardware.** A plain `pip install` gives you CPU-only PyTorch. With the Intel GPU build, Laya's first call took 9.5 s (warm-up) and every call after that took about 150 ms. A CPU fallback doesn't fail loudly, it's just slower, so check the device at startup.
-
-**Know what you're competing with.** The plain spec runs the checkout in about 7 seconds, for free, every time. The healer doesn't replace it. It keeps it alive when the UI changes.
-
 ## Limits, and what I'd do about them
 
 - **Only `getByTestId` breaks are detected for now.** Other locator types (`getByRole`, `getByText`, `getByLabel`, CSS) need small framework changes: extend the failure pattern in `heal.ts` to recognise them, and match them to their `@intent` note in `intents.ts`. The decision part stays the same, because the model only ever chooses between elements on the page.
