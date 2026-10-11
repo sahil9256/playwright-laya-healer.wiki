@@ -1,50 +1,3 @@
-<html>
-<body>
-<p><em>Most broken locators don't need a big model thinking for two minutes. I built a healer that fixes the simple ones locally, in seconds, for zero tokens. It checks every fix by re-running the test, and it saves the Playwright Test agent (Claude) for the cases that really need it. Here are two scenarios I measured, and a few things I didn't see coming.</em></p>
-<h2>TL;DR</h2>
-
-Broken locator | Who fixed it | Tokens | Time
--- | -- | -- | --
-Button renamed (new id and text) | Local decision model (Laya) | 0 | ~0.25 s decision + ~7 s verification
-Button turned into an icon "→" | Playwright Test agent (Claude), after Laya failed safely | ~26,000 | ~2 minutes
-
-
-<p>The savings come from four places.</p>
-<p><strong>Simple breaks are free and take seconds.</strong> Renames and rewordings are, in my experience, the most common kind of locator break, and Laya fixes and verifies them locally. The one agent run I measured cost about 26k tokens and 2 minutes, so every break Laya handles avoids a session like that. I didn't send scenario 1 to the agent, so I can't give you its exact cost. It would have been the same kind of session.</p>
-<p><strong>Passing tests cost nothing.</strong> No AI runs in CI. A runtime agent, by comparison, has an LLM read the page at every step of every run.</p>
-<p><strong>Hard breaks get a head start.</strong> The hand-off note already holds the diagnosis (broken locator, files, intent, what Laya tried), so the agent doesn't start from zero.</p>
-<p><strong>You decide when to spend.</strong> The paid fallback only starts when a person pastes the hand-off note.</p>
-<p>Time matters as much as tokens here. A Laya decision takes about 0.2 s, so the total is dominated by re-running the test to verify the fix, and you'd want to do that anyway.</p>
-<p>If I had to draw it, it's an escalation ladder, and each step costs more and can handle more:</p>
-<pre><code>Laya (free, ~0.2 s) → verify → Playwright Test agent (Claude) (tokens, ~minutes) → human
-</code></pre>
-<hr>
-<h2>What I learned along the way</h2>
-<p><strong>Read the real API reference, not the landing page.</strong> Jev's marketing site shows <code>POST /v1/decide</code>. The real API is <code>POST /v1/systemone</code> with a <code>questions</code> map, and a reseller exposed it at yet another path. Before spending any money, I confirmed the endpoints from their error codes. A 404 means no route, a 401 means the route exists, and "insufficient credit" means the request got through validation.</p>
-<p><strong>"Open source and free" needs checking.</strong> I'd heard Jev was open source. It isn't. It's a hosted, paid model. Laya is the open-source one, and it speaks the same API.</p>
-<p><strong>Small models are touchy about wording.</strong> Same page, same three buttons, same correct answer, and the confidence swung from 0.08 to 0.76 just from how I phrased the question. The fix was to let code build every question in one tested format and never write them by hand.</p>
-<p><strong>Option order matters too.</strong> PowerShell sent my options in reverse order (its <code>@{}</code> tables are unordered), and confidence dropped from 0.76 to 0.41 for the same correct answer. In code, options now always go in page order.</p>
-<p><strong>Read the model's own warnings.</strong> At startup, Laya said that confidence for questions with 11 or more options is uncalibrated, and that its English model reads only about 512 tokens. Those two lines shaped my whole perception layer: at most 10 candidates, footer dropped, main content first.</p>
-<p><strong>Letting Playwright list and the model choose kills a whole class of errors.</strong> The model answers with a number and the locator is built from the real element, so it can't hallucinate a selector. It can still choose the wrong element, which is what verification is for.</p>
-<p><strong>Verification beats confidence.</strong> The wrong answer in scenario 2 came with a confidence of 0.51, and the re-run caught it. The re-run also caught my own bug. On Windows, a <code>\</code> in the test path made Playwright find no tests, and the healer correctly counted that as "not fixed" and undid its change.</p>
-<p><strong>The confidence threshold needs real data.</strong> My right answers scored 0.78 and 0.87, and the wrong one scored 0.51. A threshold of 0.6 would have caught it, but three data points aren't a rule.</p>
-<p><strong>Check your hardware.</strong> A plain <code>pip install</code> gives you CPU-only PyTorch. With the Intel GPU build, Laya's first call took 9.5 s (warm-up) and every call after that took about 150 ms. A CPU fallback doesn't fail loudly, it's just slower, so check the device at startup.</p>
-<p><strong>Know what you're competing with.</strong> The plain spec runs the checkout in about 7 seconds, for free, every time. The healer doesn't replace it. It keeps it alive when the UI changes.</p>
-<h2>Limits, and what I'd do about them</h2>
-<ul>
-<li><strong>Only <code>getByTestId</code> breaks are detected for now.</strong> Other locator types (<code>getByRole</code>, <code>getByText</code>, <code>getByLabel</code>, CSS) need small framework changes: extend the failure pattern in <code>heal.ts</code> to recognise them, and match them to their <code>@intent</code> note in <code>intents.ts</code>. The decision part stays the same, because the model only ever chooses between elements on the page.</li>
-<li><strong>Only clickable elements are collected.</strong> Inputs, dropdowns and checkboxes can be added to perception in the same way.</li>
-<li><strong>Elements without text or a label are invisible to perception.</strong> That's partly why scenario 2 failed. Adding <code>aria-label</code>s to icon-only buttons fixes perception and helps accessibility too.</li>
-<li><strong>Small context.</strong> Laya's English model reads about 512 tokens, so busy pages get trimmed to 10 candidates, and the right one can get cut. If you need more room, switch to Jev, which handles about 32k to 64k tokens and up to 255 options per question. It's the same API, so only the config changes (plus raising the 10-option cap). Laya's multilingual model, with up to about 8k tokens, is a free middle ground.</li>
-<li><strong>The 0.5 threshold isn't calibrated.</strong> A wrong answer scored 0.51. The proper fix is to run the healer over many simulated breaks, record confidence against correctness, and pick the threshold from that data. Verification stays as the safety net either way.</li>
-<li><strong>The hand-off is manual.</strong> If your team is happy to spend the tokens, the healer could start the Playwright Test agent (Claude) automatically through the Claude Code command line, ideally opening a pull request for review instead of changing tests silently.</li>
-</ul>
-<h2>Try it</h2>
-<p>The code is on GitHub: <a href="https://github.com/sahil9256/playwright-laya-healer">playwright-laya-healer</a>. Both scenarios are included as a switch, so you can watch Laya fix the first one and hand the second to the Playwright Test agent (Claude).</p>
-<p>You'll need Node.js 24+, Python for Laya (CPU works, a GPU is faster), and Claude Code to run the Playwright Test agent (Claude) fallback.</p></body></html><!--EndFragment-->
-</body>
-</html># Fixing broken Playwright locators for 0 tokens: a small local model first, the Playwright Test agent (Claude) only when needed
-
 *Most broken locators don't need a big model thinking for two minutes. I built a healer that fixes the simple ones locally, in seconds, for zero tokens. It checks every fix by re-running the test, and it saves the Playwright Test agent (Claude) for the cases that really need it. Here are two scenarios I measured, and a few things I didn't see coming.*
 
 ## TL;DR
@@ -80,16 +33,16 @@ What I wanted to know was how many breaks the cheap, fast third option can handl
 
 ## What I used
 
-**Playwright** runs the tests and does the clicking. I tried everything on a Playwright suite for the public [[Practice Software Testing (Toolshop)](https://practicesoftwaretesting.com/)](https://practicesoftwaretesting.com) demo shop. It has page objects, fixtures and a full checkout flow, so it's a reasonable stand-in for a real project.
+**Playwright** runs the tests and does the clicking. I tried everything on a Playwright suite for the public [Practice Software Testing (Toolshop)](https://practicesoftwaretesting.com) demo shop. It has page objects, fixtures and a full checkout flow, so it's a reasonable stand-in for a real project.
 
 **A System One decision model, Jev or Laya.** These are a different kind of model. They don't write text. You give them a state and a typed question ("which of these options?"), and in one quick pass they return a choice, a probability for every option, and a calibrated confidence.
 
-- [[Jev](https://docs.typesafe.ai/api)](https://docs.typesafe.ai/api) (TypeSafe AI) is hosted and paid, about $0.084 per million input tokens. Output is free.
-- [[Laya](https://github.com/NandhaKishorM/laya)](https://github.com/NandhaKishorM/laya) is open source (Apache-2.0) and runs on your own machine.
+- [Jev](https://docs.typesafe.ai/api) (TypeSafe AI) is hosted and paid, about $0.084 per million input tokens. Output is free.
+- [Laya](https://github.com/NandhaKishorM/laya) is open source (Apache-2.0) and runs on your own machine.
 
 Both use the same API (`POST /v1/systemone`), so moving between them is a URL change. I used Laya for everything below, on a laptop's integrated Intel Arc GPU. Once warm, it took about 150 ms per decision. Nothing in the design depends on which one you pick.
 
-**The Playwright Test agent (Claude)** is Playwright's official [[healer agent](https://playwright.dev/docs/test-agents)](https://playwright.dev/docs/test-agents). It's my fallback for breaks the small model can't handle.
+**The Playwright Test agent (Claude)** is Playwright's official [healer agent](https://playwright.dev/docs/test-agents). It's my fallback for breaks the small model can't handle.
 
 ## Why the AI only runs when something breaks
 
@@ -280,6 +233,6 @@ Laya (free, ~0.2 s) → verify → Playwright Test agent (Claude) (tokens, ~minu
 
 ## Try it
 
-The code is on GitHub: [[playwright-laya-healer](https://github.com/sahil9256/playwright-laya-healer)](https://github.com/sahil9256/playwright-laya-healer). Both scenarios are included as a switch, so you can watch Laya fix the first one and hand the second to the Playwright Test agent (Claude).
+The code is on GitHub: [playwright-laya-healer](https://github.com/sahil9256/playwright-laya-healer). Both scenarios are included as a switch, so you can watch Laya fix the first one and hand the second to the Playwright Test agent (Claude).
 
 You'll need Node.js 24+, Python for Laya (CPU works, a GPU is faster), and Claude Code to run the Playwright Test agent (Claude) fallback.
