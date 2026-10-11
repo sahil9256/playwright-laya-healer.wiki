@@ -76,6 +76,8 @@ Which of these is it now?
 
 The model answers with the number of the option it picked, and the confidence score tells the healer whether to trust it. You'll see real answers in the scenarios below.
 
+Small models like these are touchy about how a question is asked. Rewording it or shuffling the options can swing the confidence a lot (I'll share the numbers in the lessons at the end). So code builds every question, never by hand, always in the same tested format: at most 10 options, always in page order. The exact template is in my repo if you want to see it.
+
 ## How it works
 
 ```
@@ -235,15 +237,17 @@ Laya (free, ~0.2 s) → verify → Playwright Test agent (Claude) (tokens, ~minu
 
 ## Limits, and what I'd do about them
 
-- **Only `getByTestId` breaks are detected for now.** Other locator types (`getByRole`, `getByText`, `getByLabel`, CSS) need small framework changes: extend the failure pattern in `heal.ts` to recognise them, and match them to their `@intent` note in `intents.ts`. The decision part stays the same, because the model only ever chooses between elements on the page.
-- **Only clickable elements are collected.** Inputs, dropdowns and checkboxes can be added to perception in the same way.
-- **Elements without text or a label are invisible to perception.** That's partly why scenario 2 failed. Adding `aria-label`s to icon-only buttons fixes perception and helps accessibility too.
-- **Small context.** Laya's English model reads about 512 tokens, so busy pages get trimmed to 10 candidates, and the right one can get cut. If you need more room, switch to Jev, which handles about 32k to 64k tokens and up to 255 options per question. Jev does have a cost, though. It's hosted and paid (about $0.084 per million input tokens, output is free), so the "0 tokens" in the title applies to the Laya setup I ran. It's the same API, so only the config changes (plus raising the 10-option cap). Laya's multilingual model, with up to about 8k tokens, is a free middle ground.
-- **The 0.5 threshold isn't calibrated.** A wrong answer scored 0.51. The proper fix is to run the healer over many simulated breaks, record confidence against correctness, and pick the threshold from that data. Verification stays as the safety net either way.
-- **The hand-off is manual.** If your team is happy to spend the tokens, the healer could start the Playwright Test agent (Claude) automatically through the Claude Code command line, ideally opening a pull request for review instead of changing tests silently.
+This is a prototype built to answer one question, so it has limits. Most of them come from my setup, not from the approach.
+
+- **I only handle `getByTestId` breaks for now.** The idea isn't tied to test ids, but my code is. Other locator types (`getByRole`, `getByText`, `getByLabel`, CSS) fail with their own error messages, so they need small changes in my repo: extend the failure pattern in `heal.ts` to recognise them, and match them to their `@intent` note in `intents.ts`. The decision part stays the same, because the model only ever chooses between elements on the page.
+- **I only collect clickable elements.** Inputs, dropdowns and checkboxes can be added to the page snapshot in the same way.
+- **Elements without text or a label are invisible to the model.** That's partly why scenario 2 failed. Adding `aria-label`s to icon-only buttons fixes that and helps accessibility too.
+- **Small context.** Laya's English model reads about 512 tokens, so busy pages get trimmed to 10 candidates, and the right one can get cut. If you need more room, switch to Jev, which handles about 32k to 64k tokens and up to 255 options per question. Jev does have a cost, though. It's hosted and paid (about $0.084 per million input tokens, output is free), so the "0 tokens" in the title applies to the Laya setup I ran. It's the same API, so only the config changes (plus raising the 10-option cap I set). Laya's multilingual model, with up to about 8k tokens, is a free middle ground.
+- **My 0.5 threshold isn't calibrated.** A wrong answer scored 0.51. The proper fix is to run the healer over many simulated breaks, record confidence against correctness, and pick the threshold from that data. Verification stays as the safety net either way.
+- **The hand-off is manual, by choice.** A team happy to spend the tokens could start the Playwright Test agent (Claude) automatically through the Claude Code command line, ideally opening a pull request for review instead of changing tests silently.
 
 ## Try it
 
-The code is on GitHub: [playwright-laya-healer](https://github.com/sahil9256/playwright-laya-healer). Both scenarios are included as a switch, so you can watch Laya fix the first one and hand the second to the Playwright Test agent (Claude).
+The code is in my GitHub repo: [playwright-laya-healer](https://github.com/sahil9256/playwright-laya-healer). Both scenarios are included as a switch, so you can watch Laya fix the first one and hand the second to the Playwright Test agent (Claude).
 
 You'll need Node.js 24+, Python for Laya (CPU works, a GPU is faster), and Claude Code to run the Playwright Test agent (Claude) fallback.
