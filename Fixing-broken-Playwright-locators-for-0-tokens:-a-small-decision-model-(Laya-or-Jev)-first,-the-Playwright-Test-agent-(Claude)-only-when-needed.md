@@ -251,3 +251,9 @@ This is a prototype built to answer one question, so it has limits. Most of them
 The code is in my GitHub repo: [playwright-laya-healer](https://github.com/sahil9256/playwright-laya-healer). Both scenarios are included as a switch, so you can watch Laya fix the first one and hand the second to the Playwright Test agent (Claude).
 
 You'll need Node.js 24+, Python for Laya (CPU works, a GPU is faster), and Claude Code to run the Playwright Test agent (Claude) fallback.
+
+---
+
+## About me
+
+I'm Sahil, an SDET and AI-powered QA engineer. I help teams build test automation that fixes itself instead of breaking on every UI change. You can find more of my work at [sahilsharmaqa.com](https://sahilsharmaqa.com/), and the code for this project is in my [GitHub repo](https://github.com/sahil9256/playwright-laya-healer).
