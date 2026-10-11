@@ -93,7 +93,8 @@ The purpose matters here, because the shop has three different buttons that are 
 
 **Safety rail.** The healer edits the page object and re-runs the failing test. If the test still fails, it puts the file back exactly as it was.
 
-**Hand-off.** If Laya isn't confident, or its fix fails, the healer writes a ready-made request for the Playwright Test agent (Claude). I paste it in by hand on purpose. I want a person to decide when it's worth spending tokens.
+**Hand-off.** If Laya isn't confident, or its fix fails, the healer writes a ready-made request for the Playwright Test agent (Claude). In my setup I paste it in by hand, on purpose: I want a person to decide when it's worth spending tokens. This is a choice, not a limitation. If your team prefers a fully automatic flow, the healer can start the Playwright Test agent (Claude) on its own through the Claude Code command line, passing the same request. Teams that automate it usually have the agent open a pull request for review, so the fix still gets a human check before it's merged.
+
 
 ### The rules I ended up with
 
