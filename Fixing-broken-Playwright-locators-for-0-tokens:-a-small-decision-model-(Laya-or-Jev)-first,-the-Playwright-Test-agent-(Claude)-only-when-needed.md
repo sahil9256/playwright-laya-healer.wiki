@@ -59,6 +59,25 @@ Two choices follow from that:
 - **The healer runs only when a test breaks.** Your CI keeps running plain Playwright specs, so while tests pass, healing costs nothing.
 - **Every fix ends as a code change a human reviews.** The healer doesn't quietly adapt the test at run time. It edits the page object, proves the fix by re-running the test, and leaves the diff for you, the same way the Playwright Test agent (Claude) works.
 
+## How a System One model works
+
+A large language model like Claude reads a prompt and writes an answer, one token at a time. A System One model like Laya or Jev does something much smaller. You give it a situation and a multiple-choice question, and in one quick pass it gives you back the option it picked, a probability for every option, and a confidence score for the answer. It doesn't write sentences or explain itself. Think of it as a fast, gut-feel decision rather than slow, step-by-step reasoning.
+
+In this project, the situation is the intent of the broken locator, and the options are the clickable elements Playwright found on the page. Simplified, one question looks like this:
+
+```
+Intent: button "Proceed to checkout" — cart (step 1) to sign-in (step 2)
+Which of these is it now?
+  button "Continue to checkout"
+  button "Continue Shopping"
+  link   "Practice Software Testing - Toolshop"
+  ...
+```
+
+The model answers with the number of the option it picked, and the confidence score tells the healer whether to trust it. You'll see real answers in the scenarios below.
+
+Small models like these are touchy about how a question is asked. Rewording it or shuffling the options can swing the confidence a lot (I'll share the numbers in the lessons at the end). So code builds every question, never by hand, always in the same tested format: at most 10 options, always in page order. The exact template is in the repo if you want to see it.
+
 ## How it works
 
 ```
@@ -105,31 +124,19 @@ Some of these were design decisions from day one. Others I added after getting b
 1. **Heal only after a failure.** CI runs plain Playwright specs, so while your tests pass, nothing costs a token.
 2. **Know which locator broke, and what it was for.** When a test fails, Playwright writes the error into `test-results/results.json`. The healer reads the broken locator from it (`getByTestId('proceed-1')`) and finds every page object that defines it. Those are the "listed locators" you'll see later, and the only ones a fix is allowed to touch. Each one carries an `@intent` note, so the model knows what the element was for.
 
-**When the question is asked**
+**When the model is asked**
 
-3. **Keep the questions boring.** Code builds every question in the same format: the intent first, then at most 10 candidate elements, always in page order. Simplified, it looks like this:
-
-   ```
-   Intent: button "Proceed to checkout" — cart (step 1) to sign-in (step 2)
-   Which of these is it now?
-     button "Continue to checkout"
-     button "Continue Shopping"
-     link   "Practice Software Testing - Toolshop"
-     ...
-   ```
-
-   It's boring on purpose, because small models are touchy. Rewording alone moved confidence from 0.08 to 0.76, and reversing the option order dropped it from 0.76 to 0.41 (more on both below). The exact template is in the repo if you want to see it.
-4. **The model chooses, it never invents.** Laya (or Jev) picks from elements that actually exist on the page and never writes a selector. The healer builds the locator from the chosen element's real attributes.
+3. **The model chooses, it never invents.** Laya (or Jev) picks from elements that actually exist on the page and never writes a selector. The healer builds the locator from the chosen element's real attributes.
 
 **After the model answers**
 
-5. **No confidence, no edit.** Below the threshold, the code stays untouched and the healer goes straight to the hand-off.
-6. **Verify every fix.** The healer re-runs the failing test, and if it still fails, the change is undone automatically. This is the rule that saved me in scenario 2.
+4. **No confidence, no edit.** Below the threshold, the code stays untouched and the healer goes straight to the hand-off.
+5. **Verify every fix.** The healer re-runs the failing test, and if it still fails, the change is undone automatically. This is the rule that saved me in scenario 2.
 
 **When it goes to the Playwright Test agent (Claude)**
 
-7. **Give the agent strict rules.** The hand-off note lists the locators from rule 2, with file, line and property name, and the agent may change only those. If the app itself looks broken, it explains instead of editing the test. The agent does write the new selector itself, so its fix gets the same re-run check.
-8. **Keep a human in the loop.** Someone reviews every fix, and spending paid tokens is a human call too. I paste the hand-off note in by hand, but you can automate it and have the agent open a pull request instead.
+6. **Give the agent strict rules.** The hand-off note lists the locators from rule 2, with file, line and property name, and the agent may change only those. If the app itself looks broken, it explains instead of editing the test. The agent does write the new selector itself, so its fix gets the same re-run check.
+7. **Keep a human in the loop.** Someone reviews every fix, and spending paid tokens is a human call too. I paste the hand-off note in by hand, but you can automate it and have the agent open a pull request instead.
 
 ---
 
