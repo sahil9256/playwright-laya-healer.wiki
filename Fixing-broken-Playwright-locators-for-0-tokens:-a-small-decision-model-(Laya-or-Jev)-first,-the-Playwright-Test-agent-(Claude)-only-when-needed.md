@@ -44,15 +44,20 @@ Both use the same API (`POST /v1/systemone`), so moving between them is a URL ch
 
 **The Playwright Test agent (Claude)** is Playwright's official [healer agent](https://playwright.dev/docs/test-agents). It's my fallback for breaks the small model can't handle.
 
-## Why the AI only runs when something breaks
+## Where this fits: maintenance, not creation
 
-My first idea was a runtime agent. An LLM plans the steps, the small model picks each click, Playwright executes. I dropped it for two reasons.
+A test suite has two phases, and AI helps differently in each.
 
-The first is cost. It burns tokens and time on every step of every run, even on days when nothing is broken.
+**Creating tests.** This is where large models shine. The Playwright Test agents (Claude) can explore the app, plan the scenarios and write the test scripts for you: the planner, the generator and the healer working together. It's a one-time cost per test, and well worth it. Nothing in this post replaces that.
 
-The second is trust, and it bothered me more. A test that adapts at runtime can pass when it should fail. Say "Proceed to checkout" is genuinely broken, and the agent finds another way through. The test goes green and the bug ships.
+**Maintaining tests.** This is the part that never ends. Once the tests exist, the app keeps changing: buttons get renamed, ids change, text gets reworded. Every change breaks a locator, and every break needs healing. Most of these fixes are small, but they happen again and again, and if every one goes to a large agent, you pay tokens and minutes every time.
 
-So the AI works once, when something breaks, and what it produces is a code change that a human reviews. While your tests pass, the AI costs nothing. It's the same idea as the Playwright Test agent (Claude): AI at authoring time, plain code at run time.
+This project focuses on that second phase: the **healing**. The idea is simple. Let a small, fast model handle the routine fixes, and keep the Playwright Test agent (Claude) for the breaks that really need its reasoning.
+
+Two choices follow from that:
+
+- **The healer runs only when a test breaks.** Your CI keeps running plain Playwright specs, so while tests pass, healing costs nothing.
+- **Every fix ends as a code change a human reviews.** The healer doesn't quietly adapt the test at run time. It edits the page object, proves the fix by re-running the test, and leaves the diff for you, the same way the Playwright Test agent (Claude) works.
 
 ## How it works
 
