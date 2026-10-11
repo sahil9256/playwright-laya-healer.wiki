@@ -76,8 +76,6 @@ Which of these is it now?
 
 The model answers with the number of the option it picked, and the confidence score tells the healer whether to trust it. You'll see real answers in the scenarios below.
 
-Small models like these are touchy about how a question is asked. Rewording it or shuffling the options can swing the confidence a lot (I'll share the numbers in the lessons at the end). So code builds every question, never by hand, always in the same tested format: at most 10 options, always in page order. The exact template is in the repo if you want to see it.
-
 ## How it works
 
 ```
