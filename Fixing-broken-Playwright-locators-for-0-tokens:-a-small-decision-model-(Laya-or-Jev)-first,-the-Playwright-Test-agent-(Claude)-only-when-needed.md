@@ -87,27 +87,49 @@ readonly proceed1Button: Locator = this.page.getByTestId('proceed-1');
 
 The purpose matters here, because the shop has three different buttons that are all called "Proceed to checkout", one for each checkout step.
 
-**Eyes.** When a test fails, a Playwright fixture lists every visible clickable element on the live page, with its real attributes and in page order, and attaches that list to the test report. The healer runs later and doesn't need a browser to know what the page looked like.
+**Eyes:** When a test fails, a Playwright fixture lists every visible clickable element on the live page, with its real attributes and in page order, and attaches that list to the test report. The healer runs later and doesn't need a browser to know what the page looked like.
 
-**Decision.** Laya gets the intent plus at most 10 candidate elements, and it answers with just a number: which candidate it is. The healer then builds the new locator from that element's real attributes (its `data-test`, or its role and name). The model can't invent a selector, because it only picks from things Playwright actually found on the page. It can still pick the wrong one, though, and that's why every fix gets verified.
+**Decision:** Laya gets the intent plus at most 10 candidate elements, and it answers with just a number: which candidate it is. The healer then builds the new locator from that element's real attributes (its `data-test`, or its role and name). The model can't invent a selector, because it only picks from things Playwright actually found on the page. It can still pick the wrong one, though, and that's why every fix gets verified.
 
-**Safety rail.** The healer edits the page object and re-runs the failing test. If the test still fails, it puts the file back exactly as it was.
+**Safety rail:** The healer edits the page object and re-runs the failing test. If the test still fails, it puts the file back exactly as it was.
 
-**Hand-off.** If Laya isn't confident, or its fix fails, the healer writes a ready-made request for the Playwright Test agent (Claude). In my setup I paste it in by hand, on purpose: I want a person to decide when it's worth spending tokens. This is a choice, not a limitation. If your team prefers a fully automatic flow, the healer can start the Playwright Test agent (Claude) on its own through the Claude Code command line, passing the same request. Teams that automate it usually have the agent open a pull request for review, so the fix still gets a human check before it's merged.
+**Hand-off:** If Laya isn't confident, or its fix fails, the healer writes a ready-made request for the Playwright Test agent (Claude). In my setup I paste it in by hand, on purpose: I want a person to decide when it's worth spending tokens. This is a choice, not a limitation. If your team prefers a fully automatic flow, the healer can start the Playwright Test agent (Claude) on its own through the Claude Code command line, passing the same request. Teams that automate it usually have the agent open a pull request for review, so the fix still gets a human check before it's merged.
 
 
 ### The rules I ended up with
 
-Some of these came from design, some from getting burned:
+Some of these were design decisions from day one. Others I added after getting burned. They kick in at different points of a heal, so here they are in order.
 
-1. AI runs only after a failure. CI runs plain Playwright specs, and the healer runs on demand.
-2. The model chooses, it never invents. It picks from real elements and never writes selectors.
-3. Every locator the healer may touch has an `@intent` note.
-4. Questions are controlled: at most 10 options, always in page order, always in the same tested wording.
-5. Below the confidence threshold, Laya doesn't touch the code.
-6. Every fix is verified by re-running the failing test, and undone automatically if it fails.
-7. The fallback agent gets strict rules: change only the listed locators, and if the app itself looks broken, explain instead of editing the test.
-8. A human reviews every diff, and the paid agent is never called automatically.
+**Before the model is asked**
+
+1. **Heal only after a failure.** CI runs plain Playwright specs, so while your tests pass, nothing costs a token.
+2. **Know which locator broke, and what it was for.** When a test fails, Playwright writes the error into `test-results/results.json`. The healer reads the broken locator from it (`getByTestId('proceed-1')`) and finds every page object that defines it. Those are the "listed locators" you'll see later, and the only ones a fix is allowed to touch. Each one carries an `@intent` note, so the model knows what the element was for.
+
+**When the question is asked**
+
+3. **Keep the questions boring.** Code builds every question in the same format: the intent first, then at most 10 candidate elements, always in page order. Simplified, it looks like this:
+
+   ```
+   Intent: button "Proceed to checkout" — cart (step 1) to sign-in (step 2)
+   Which of these is it now?
+     button "Continue to checkout"
+     button "Continue Shopping"
+     link   "Practice Software Testing - Toolshop"
+     ...
+   ```
+
+   It's boring on purpose, because small models are touchy. Rewording alone moved confidence from 0.08 to 0.76, and reversing the option order dropped it from 0.76 to 0.41 (more on both below). The exact template is in the repo if you want to see it.
+4. **The model chooses, it never invents.** Laya (or Jev) picks from elements that actually exist on the page and never writes a selector. The healer builds the locator from the chosen element's real attributes.
+
+**After the model answers**
+
+5. **No confidence, no edit.** Below the threshold, the code stays untouched and the healer goes straight to the hand-off.
+6. **Verify every fix.** The healer re-runs the failing test, and if it still fails, the change is undone automatically. This is the rule that saved me in scenario 2.
+
+**When it goes to the Playwright Test agent (Claude)**
+
+7. **Give the agent strict rules.** The hand-off note lists the locators from rule 2, with file, line and property name, and the agent may change only those. If the app itself looks broken, it explains instead of editing the test. The agent does write the new selector itself, so its fix gets the same re-run check.
+8. **Keep a human in the loop.** Someone reviews every fix, and spending paid tokens is a human call too. I paste the hand-off note in by hand, but you can automate it and have the agent open a pull request instead.
 
 ---
 
