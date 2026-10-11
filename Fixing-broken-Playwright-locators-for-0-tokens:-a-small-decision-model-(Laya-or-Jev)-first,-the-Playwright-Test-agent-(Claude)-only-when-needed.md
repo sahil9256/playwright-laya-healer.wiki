@@ -256,4 +256,4 @@ You'll need Node.js 24+, Python for Laya (CPU works, a GPU is faster), and Claud
 
 ## About me
 
-I'm Sahil, an SDET and AI-powered QA engineer. I help teams build test automation that fixes itself instead of breaking on every UI change. You can find more of my work at [sahilsharmaqa.com](https://sahilsharmaqa.com/), and the code for this project is in my [GitHub repo](https://github.com/sahil9256/playwright-laya-healer).
+I'm Sahil, an SDET and AI-powered QA engineer. I help teams build test automation that is faster to maintain and cheaper to run, using AI where it actually helps. More of my work is at [sahilsharmaqa.com](https://sahilsharmaqa.com/).
